@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Five-L Pharmacy Sprint Board</title>
+<style>
+  :root{
+    --emerald:#059669; --emerald-dark:#047857; --panel:#f4f6f8; --border:#e1e4e8;
+    --text:#1a2433; --muted:#64748b;
+    --todo:#2563eb; --progress:#ea580c; --testing:#d97706; --done:#059669;
+    --pr-high:#dc2626; --pr-medium:#d97706; --pr-low:#16a34a;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:#eef1f4; color:var(--text);}
+
+  header{background:var(--emerald); color:#fff; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+  header .brand{display:flex; align-items:center; gap:10px;}
+  header .logo{width:30px; height:30px; border-radius:7px; background:rgba(255,255,255,.2); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;}
+  header .title{font-size:15px; font-weight:600;}
+  header .subtitle{font-size:11px; color:#d1fae5; margin-top:1px;}
+  .sprint-select{display:flex; align-items:center; gap:8px; background:var(--emerald-dark); padding:7px 14px; border-radius:6px; font-size:13px;}
+  .sprint-select select{background:transparent; color:#fff; border:none; font-size:13px; font-weight:600; cursor:pointer;}
+  .sprint-select select option{color:#000;}
+
+  .toolbar{display:flex; align-items:center; gap:10px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--border); flex-wrap:wrap;}
+  .toolbar h2{font-size:16px; margin:0; font-weight:700;}
+  .toolbar button{font-size:13px; padding:7px 14px; border-radius:5px; border:1px solid var(--border); background:#fff; cursor:pointer; font-weight:500;}
+  .toolbar .spacer{flex:1;}
+  .legend{display:flex; gap:12px; font-size:11px; color:var(--muted); align-items:center;}
+  .legend span{display:flex; align-items:center; gap:4px;}
+  .dot{width:9px; height:9px; border-radius:2px; display:inline-block;}
+
+  .tabs{display:flex; gap:2px; padding:0 24px; background:#fff; border-bottom:1px solid var(--border);}
+  .tab{padding:11px 14px; font-size:13px; cursor:pointer; color:var(--muted); border-bottom:2px solid transparent; font-weight:500;}
+  .tab.active{color:var(--emerald); border-bottom-color:var(--emerald);}
+  main{padding:20px 24px 50px;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .board{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; align-items:start;}
+  .column{background:var(--panel); border-radius:8px; overflow:hidden; border:1px solid var(--border);}
+  .column-head{padding:10px 12px; color:#fff; display:flex; align-items:center; justify-content:space-between; font-weight:700; font-size:13px; cursor:pointer; user-select:none;}
+  .col-todo .column-head{background:var(--todo);}
+  .col-progress .column-head{background:var(--progress);}
+  .col-testing .column-head{background:var(--testing);}
+  .col-done .column-head{background:var(--done);}
+  .column-head .count{background:rgba(255,255,255,.28); border-radius:10px; padding:1px 9px; font-size:12px;}
+  .column-head .chev{transition:transform .15s;}
+  .column.collapsed .cards, .column.collapsed .add-card-btn{display:none;}
+  .column.collapsed .chev{transform:rotate(-90deg);}
+  .cards{padding:8px;}
+
+  .card{background:#fff; border-radius:6px; padding:10px 10px 8px; margin-bottom:8px; box-shadow:0 1px 2px rgba(9,30,66,.12); cursor:pointer; border-top:3px solid var(--pr-medium);}
+  .card.pr-high{border-top-color:var(--pr-high);}
+  .card.pr-medium{border-top-color:var(--pr-medium);}
+  .card.pr-low{border-top-color:var(--pr-low);}
+  .card:hover{box-shadow:0 3px 8px rgba(9,30,66,.18);}
+  .card.dragging{opacity:.4;}
+  .card .text{font-size:13px; line-height:1.4; font-weight:500;}
+  .card .meta{display:flex; align-items:center; justify-content:space-between; margin-top:8px;}
+  .tag{font-size:10px; padding:2px 7px; border-radius:3px; font-weight:600; background:#e2e8f0; color:var(--text);}
+  .avatar{width:22px; height:22px; border-radius:50%; background:#475569; color:#fff; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .column.drag-over{background:#dfe4ea;}
+  .add-card-btn{width:100%; text-align:left; padding:7px 12px 10px; font-size:12px; border:none; background:transparent; color:var(--muted); cursor:pointer;}
+  .add-card-btn:hover{color:var(--text);}
+
+  .modal-overlay{position:fixed; inset:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:50;}
+  .modal{background:#fff; border-radius:8px; padding:20px; width:360px; max-width:90vw;}
+  .modal h3{margin:0 0 4px; font-size:15px;}
+  .modal .modal-tag{font-size:11px; color:var(--muted); margin-bottom:14px;}
+  .modal .row{display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; color:var(--muted);}
+  .modal .status-buttons{display:flex; gap:6px; flex-wrap:wrap; margin:14px 0;}
+  .modal .status-buttons button{flex:1; min-width:70px; font-size:11px; padding:6px 4px; border-radius:4px; border:1px solid var(--border); background:#f8fafc; cursor:pointer;}
+  .modal .status-buttons button.active{background:var(--emerald); color:#fff; border-color:var(--emerald);}
+  .modal .modal-actions{display:flex; justify-content:space-between; margin-top:10px;}
+  .modal .modal-actions button{font-size:12px; padding:6px 12px; border-radius:5px; border:1px solid var(--border); background:#fff; cursor:pointer;}
+  .modal .modal-actions .close-btn{background:var(--emerald); color:#fff; border-color:var(--emerald);}
+  .modal .modal-actions .delete-btn{color:#dc2626; border-color:#fecaca;}
+
+  .standup-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:14px;}
+  .su-card{background:#fff; border:1px solid var(--border); border-radius:8px; padding:14px 16px;}
+  .su-card h3{margin:0 0 2px; font-size:14px;}
+  .su-card .role{font-size:11px; color:var(--muted); margin-bottom:10px; text-transform:uppercase; letter-spacing:.03em; font-weight:600;}
+  .su-card .field{margin-bottom:8px;}
+  .su-card .field label{display:block; font-size:10px; text-transform:uppercase; letter-spacing:.03em; color:var(--emerald); font-weight:700; margin-bottom:2px;}
+  .su-card .field textarea{width:100%; border:1px solid var(--border); border-radius:4px; padding:6px 8px; font-size:12px; font-family:inherit; resize:vertical; min-height:44px;}
+
+  .retro-table{width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden;}
+  .retro-table th, .retro-table td{border:1px solid var(--border); padding:10px 12px; font-size:13px; text-align:left; vertical-align:top;}
+  .retro-table th{background:var(--emerald); color:#fff; font-weight:600; font-size:12px;}
+  .retro-table tr:nth-child(even) td{background:#f7f9fc;}
+  .retro-table textarea{width:100%; border:none; font-size:13px; font-family:inherit; resize:vertical; min-height:50px; background:transparent;}
+
+  .dash-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; margin-bottom:20px;}
+  .metric{background:#fff; border:1px solid var(--border); border-radius:8px; padding:14px 16px;}
+  .metric .num{font-size:26px; font-weight:700; color:var(--emerald);}
+  .metric .lbl{font-size:12px; color:var(--muted); margin-top:2px;}
+  .sprint-bars{background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px;}
+  .sprint-bar-row{margin-bottom:14px;}
+  .sprint-bar-row .lbl{display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; font-weight:500;}
+  .bar-track{height:10px; background:#e5e7eb; border-radius:5px; overflow:hidden;}
+  .bar-fill{height:100%; background:var(--emerald); border-radius:5px;}
+
+  footer{padding:14px 24px; font-size:11px; color:var(--muted); text-align:center;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">5L</div>
+    <div>
+      <div class="title">Five-L Pharmacy Inventory &amp; POS System</div>
+      <div class="subtitle">Scrum Simulation Board, Project Management 2</div>
+    </div>
+  </div>
+  <div class="sprint-select">
+    <span>Sprint:</span>
+    <select id="sprintSelect"></select>
+  </div>
+</header>
+
+<div class="toolbar">
+  <h2 id="boardTitle">Sprint board</h2>
+  <span class="spacer"></span>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--pr-high)"></span>High priority</span>
+    <span><span class="dot" style="background:var(--pr-medium)"></span>Medium</span>
+    <span><span class="dot" style="background:var(--pr-low)"></span>Low</span>
+  </div>
+  <button id="resetBtn">Reset sprint data</button>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-view="board">Board</div>
+  <div class="tab" data-view="dashboard">Dashboard</div>
+  <div class="tab" data-view="standup">Daily stand-up</div>
+  <div class="tab" data-view="retro">Sprint retro</div>
+</div>
+
+<main>
+  <section id="board" class="view active">
+    <div class="board">
+      <div class="column col-todo" data-status="todo">
+        <div class="column-head" data-toggle="todo"><span>To do</span><span class="count" id="count-todo">0</span><span class="chev">&#9662;</span></div>
+        <div class="cards" id="cards-todo"></div>
+        <button class="add-card-btn" data-status="todo">+ Add task</button>
+      </div>
+      <div class="column col-progress" data-status="progress">
+        <div class="column-head" data-toggle="progress"><span>In progress</span><span class="count" id="count-progress">0</span><span class="chev">&#9662;</span></div>
+        <div class="cards" id="cards-progress"></div>
+        <button class="add-card-btn" data-status="progress">+ Add task</button>
+      </div>
+      <div class="column col-testing" data-status="testing">
+        <div class="column-head" data-toggle="testing"><span>Testing</span><span class="count" id="count-testing">0</span><span class="chev">&#9662;</span></div>
+        <div class="cards" id="cards-testing"></div>
+        <button class="add-card-btn" data-status="testing">+ Add task</button>
+      </div>
+      <div class="column col-done" data-status="done">
+        <div class="column-head" data-toggle="done"><span>Done</span><span class="count" id="count-done">0</span><span class="chev">&#9662;</span></div>
+        <div class="cards" id="cards-done"></div>
+        <button class="add-card-btn" data-status="done">+ Add task</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="dashboard" class="view">
+    <div class="dash-grid" id="dashMetrics"></div>
+    <div class="sprint-bars" id="sprintBars"></div>
+  </section>
+
+  <section id="standup" class="view">
+    <div class="standup-grid" id="standupGrid"></div>
+  </section>
+
+  <section id="retro" class="view">
+    <table class="retro-table">
+      <thead><tr><th style="width:16%">Member</th><th style="width:42%">What went well</th><th style="width:42%">What can be improved</th></tr></thead>
+      <tbody id="retroBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+
+<footer>Built for Project Management 2. Data is editable and saved locally in this browser via localStorage.</footer>
+
+<script>
+const STORAGE_KEY = "fivel_pharmacy_kanban_v3";
+
+function initials(name){
+  return (name||"?").split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
+}
+
+const SPRINTS = [
+  {id:"s1", label:"Sprint 1: Foundation & Auth"},
+  {id:"s2", label:"Sprint 2: Inventory & Batch Mgmt"},
+  {id:"s3", label:"Sprint 3: POS & Transactions"},
+  {id:"s4", label:"Sprint 4: Staff Mgmt & Notifications"},
+  {id:"s5", label:"Sprint 5: Predictive Insights"},
+  {id:"s6", label:"Sprint 6: Reports & Settings"},
+];
+
+const defaultTasks = [
+  // Sprint 1, all completed
+  {id:"t101", sprint:"s1", text:"Migrate DB schema to Product, Variation, Batch model", owner:"Database", tag:"Inventory Data Model", priority:"high", status:"done"},
+  {id:"t102", sprint:"s1", text:"Implement login and role-based access control", owner:"Programmer", tag:"Auth & Access Control", priority:"high", status:"done"},
+  {id:"t103", sprint:"s1", text:"Map all mock-up screens to routed page stubs", owner:"UI/UX", tag:"Cross-cutting", priority:"medium", status:"done"},
+  {id:"t104", sprint:"s1", text:"Complete client data-collection visit", owner:"PM", tag:"Data Migration & Seeding", priority:"medium", status:"done"},
+
+  // Sprint 2
+  {id:"t201", sprint:"s2", text:"Register new generic medicine and variations", owner:"Programmer", tag:"Inventory & Batch Mgmt", priority:"high", status:"done"},
+  {id:"t202", sprint:"s2", text:"Add supply batch with FEFO-based ordering", owner:"Programmer", tag:"Inventory & Batch Mgmt", priority:"high", status:"progress"},
+  {id:"t203", sprint:"s2", text:"Build inventory adjustment submission workflow", owner:"Programmer", tag:"Inventory & Batch Mgmt", priority:"medium", status:"progress"},
+  {id:"t204", sprint:"s2", text:"Manage categories and Supplier Directory", owner:"Programmer", tag:"Settings & Config", priority:"medium", status:"progress"},
+
+  // Sprint 3 (current)
+  {id:"t301", sprint:"s3", text:"Build the transaction void request workflow", owner:"Programmer", tag:"POS & Transactions", priority:"high", status:"todo"},
+  {id:"t302", sprint:"s3", text:"Revise FEFO batch suggestion logic after failing its first test", owner:"Programmer", tag:"POS & Transactions", priority:"high", status:"progress"},
+  {id:"t303", sprint:"s3", text:"Connect dashboard widgets to live data", owner:"Programmer", tag:"Dashboard", priority:"medium", status:"progress"},
+  {id:"t304", sprint:"s3", text:"Build the expiry alert ticker", owner:"Programmer", tag:"Dashboard", priority:"medium", status:"progress"},
+  {id:"t305", sprint:"s3", text:"Retest cart and checkout VAT/discount computation", owner:"QA Tester", tag:"POS & Transactions", priority:"high", status:"testing"},
+  {id:"t306", sprint:"s3", text:"Retest dashboard alert accuracy", owner:"QA Tester", tag:"Dashboard", priority:"medium", status:"testing"},
+  {id:"t307", sprint:"s3", text:"Login form validation, valid, invalid, empty cases", owner:"Programmer", tag:"Login & Access Control", priority:"high", status:"done"},
+  {id:"t308", sprint:"s3", text:"Role-based redirect for Admin and Staff", owner:"Programmer", tag:"Login & Access Control", priority:"high", status:"done"},
+  {id:"t309", sprint:"s3", text:"Account lockout after five failed attempts", owner:"Programmer", tag:"Login & Access Control", priority:"high", status:"done"},
+  {id:"t310", sprint:"s3", text:"Critical stock alert display", owner:"Programmer", tag:"Dashboard", priority:"medium", status:"done"},
+  {id:"t311", sprint:"s3", text:"Cart and checkout logic with VAT and discounts", owner:"Programmer", tag:"POS & Transactions", priority:"high", status:"done"},
+
+  // Sprint 4, not started
+  {id:"t401", sprint:"s4", text:"Create staff accounts with category and feature permissions", owner:"Programmer", tag:"Staff Mgmt & Approvals", priority:"high", status:"todo"},
+  {id:"t402", sprint:"s4", text:"Build suspend and reactivate account flow", owner:"Programmer", tag:"Staff Mgmt & Approvals", priority:"medium", status:"todo"},
+  {id:"t403", sprint:"s4", text:"Build per-staff activity log", owner:"Programmer", tag:"Staff Mgmt & Approvals", priority:"medium", status:"todo"},
+  {id:"t404", sprint:"s4", text:"Build unified approval queue for void and adjustment requests", owner:"Programmer", tag:"Staff Mgmt & Approvals", priority:"high", status:"todo"},
+  {id:"t405", sprint:"s4", text:"Surface critical stock and expiry alerts automatically", owner:"Programmer", tag:"Dashboard & Notifications", priority:"high", status:"todo"},
+
+  // Sprint 5, not started
+  {id:"t501", sprint:"s5", text:"Compute rolling 3-month SMA per variation and category", owner:"Programmer", tag:"Predictive Insights", priority:"high", status:"todo"},
+  {id:"t502", sprint:"s5", text:"Build dual-line forecast graph, historical and projected", owner:"Programmer", tag:"Predictive Insights", priority:"medium", status:"todo"},
+  {id:"t503", sprint:"s5", text:"Build dynamic reorder point tied to the forecast", owner:"Programmer", tag:"Predictive Insights", priority:"high", status:"todo"},
+  {id:"t504", sprint:"s5", text:"Build ranked burn-rate table and Automated Purchase Plan", owner:"Programmer", tag:"Predictive Insights", priority:"medium", status:"todo"},
+
+  // Sprint 6, not started
+  {id:"t601", sprint:"s6", text:"Build chart-free tabular exports for BIR filing", owner:"Programmer", tag:"Reports & Compliance", priority:"medium", status:"todo"},
+  {id:"t602", sprint:"s6", text:"Build the internal visual analytics tab", owner:"Programmer", tag:"Reports & Compliance", priority:"low", status:"todo"},
+  {id:"t603", sprint:"s6", text:"Make the expiry alert window configurable, 1 to 7 months", owner:"Programmer", tag:"Settings & Config", priority:"low", status:"todo"},
+  {id:"t604", sprint:"s6", text:"Begin full regression testing against Chapter 3 test tables", owner:"QA Tester", tag:"Cross-cutting", priority:"high", status:"todo"},
+];
+
+const defaultStandups = [
+  {name:"Erich Nicole C. Nivera", role:"Product Owner / Scrum Master",
+    yesterday:"I finalized Chapters 1 to 2 and polished Chapter 3. I also compiled all members' Chapter 3 output.",
+    today:"I will continue checking system requirements against stakeholder communication, check finished tracker items, and compile the Sprint 3 Scrum documentation.",
+    blockers:"Some members do not consistently update the tracker, so the team's true completion percentage is unclear."},
+  {name:"Jeremias C. Salvador", role:"Programmer",
+    yesterday:"I coded and fixed bugs in the Dashboard, Reports, Inventory, and Insights sections.",
+    today:"I will continue fixing remaining bugs and improving functionality and data display in the same modules.",
+    blockers:"No major blockers for now."},
+  {name:"Colen U. Rivano", role:"UI/UX",
+    yesterday:"I did not have a task assigned yet for Sprint 3. Last week I worked on updating the Figma prototype.",
+    today:"I am waiting for the Project Manager to assign a Sprint 3 task, especially one related to the POS and Transactions module.",
+    blockers:"I am waiting for my task assignment before I can start working on the POS and Transactions features."},
+  {name:"Jenny F. Posas", role:"QA Tester",
+    yesterday:"I tested the FEFO functionality and created test data using XAMPP and phpMyAdmin.",
+    today:"I plan to continue testing the assigned features, verify the outputs, and check if the results meet the expected requirements.",
+    blockers:"No major blockers for now. I am waiting for updates or fixes from the development team if I encounter issues during testing."},
+  {name:"Jay Ann P. Andaya", role:"Technical Writer",
+    yesterday:"We did not have any new tasks since I already submitted the revised part assigned to me last Thursday.",
+    today:"I am waiting for the next task or part that our PM will assign.",
+    blockers:"No blockers for now since we are still waiting for an update from our PM."},
+  {name:"Kyla Joyce O. Danila", role:"System Analyst",
+    yesterday:"I did not have a particular task to do, but I looked through the requirements and my assigned tasks.",
+    today:"I plan to work on the void-related feature requirements document and check the VAT and discount rules to make sure they correspond to the client's requirements.",
+    blockers:"There are no blockers at the moment. I may need clarification from the team or client if there are changes or unclear requirements."},
+];
+
+const defaultRetro = [
+  {name:"Jeremias C. Salvador", well:"The team made good progress improving the system and fixing bugs across modules.", improve:"The team can improve testing and coordination to identify and fix issues faster."},
+  {name:"Colen U. Rivano", well:"Progress was made on the prototype, and the POS and transaction features are in development.", improve:"Task assignment and communication can be improved so everyone can start Sprint 3 tasks sooner."},
+  {name:"Jenny F. Posas", well:"The team completed and tested assigned tasks and coordinated well.", improve:"Communication and task updates can be improved so issues are addressed faster."},
+  {name:"Jay Ann P. Andaya", well:"The team finished and submitted assigned tasks and revisions on time.", improve:"Updates can be given more often to avoid repeating tasks and to make sure assigned tasks are done right the first time."},
+  {name:"Kyla Joyce O. Danila", well:"The team was able to divide the tasks properly and make progress on the system requirements and development.", improve:"Communication and time management can be improved by giving regular updates and clarifying requirements early to avoid delays and revisions."},
+  {name:"Erich Nicole C. Nivera", well:"Chapters 1 to 3 were finalized and compiled on schedule.", improve:"Members should update the tracker consistently so that progress is accurate and not dependent on the PM following up individually."},
+];
+
+const defaultData = { tasks: defaultTasks, standups: defaultStandups, retro: defaultRetro, currentSprint: "s3", collapsed: {} };
+
+let data = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return JSON.parse(JSON.stringify(defaultData));
+    const parsed = JSON.parse(raw);
+    if(!parsed.collapsed) parsed.collapsed = {};
+    return parsed;
+  }catch(e){
+    return JSON.parse(JSON.stringify(defaultData));
+  }
+}
+function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+// Sprint selector
+const sprintSelect = document.getElementById("sprintSelect");
+SPRINTS.forEach(s=>{
+  const opt = document.createElement("option");
+  opt.value = s.id; opt.textContent = s.label;
+  sprintSelect.appendChild(opt);
+});
+sprintSelect.value = data.currentSprint;
+sprintSelect.addEventListener("change", ()=>{
+  data.currentSprint = sprintSelect.value;
+  save();
+  renderBoard();
+});
+
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById(tab.dataset.view).classList.add("active");
+    if(tab.dataset.view === "dashboard") renderDashboard();
+  });
+});
+
+document.querySelectorAll(".column-head").forEach(head=>{
+  head.addEventListener("click", ()=>{
+    const key = head.dataset.toggle;
+    data.collapsed[key] = !data.collapsed[key];
+    save();
+    document.querySelector(".col-"+key).classList.toggle("collapsed", data.collapsed[key]);
+  });
+});
+
+function currentTasks(){
+  return data.tasks.filter(t=>t.sprint === data.currentSprint);
+}
+
+function renderBoard(){
+  const sprintObj = SPRINTS.find(s=>s.id===data.currentSprint);
+  document.getElementById("boardTitle").textContent = sprintObj ? sprintObj.label : "Sprint board";
+  ["todo","progress","testing","done"].forEach(status=>{
+    const container = document.getElementById("cards-"+status);
+    container.innerHTML = "";
+    const items = currentTasks().filter(t=>t.status===status);
+    document.getElementById("count-"+status).textContent = items.length;
+    document.querySelector(".col-"+status).classList.toggle("collapsed", !!data.collapsed[status]);
+    items.forEach(task=>{
+      const div = document.createElement("div");
+      div.className = "card pr-"+(task.priority||"medium");
+      div.draggable = true;
+      div.dataset.id = task.id;
+      div.innerHTML = `
+        <div class="text">${escapeHtml(task.text)}</div>
+        <div class="meta">
+          <span class="tag">${escapeHtml(task.tag||"")}</span>
+          <span class="avatar" title="${escapeHtml(task.owner||"")}">${initials(task.owner)}</span>
+        </div>
+      `;
+      div.addEventListener("dragstart", e=>{
+        div.classList.add("dragging");
+        e.dataTransfer.setData("text/plain", task.id);
+      });
+      div.addEventListener("dragend", ()=>div.classList.remove("dragging"));
+      div.addEventListener("click", ()=>openModal(task.id));
+      container.appendChild(div);
+    });
+  });
+}
+
+document.querySelectorAll(".column").forEach(col=>{
+  col.addEventListener("dragover", e=>{ e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", ()=>col.classList.remove("drag-over"));
+  col.addEventListener("drop", e=>{
+    e.preventDefault();
+    col.classList.remove("drag-over");
+    const id = e.dataTransfer.getData("text/plain");
+    const task = data.tasks.find(t=>t.id===id);
+    if(task){ task.status = col.dataset.status; save(); renderBoard(); }
+  });
+});
+
+document.querySelectorAll(".add-card-btn").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    const text = prompt("Task description:");
+    if(!text || !text.trim()) return;
+    const owner = prompt("Owner, for example Programmer, QA Tester, UI/UX:") || "";
+    const tag = prompt("Related backlog item, for example Dashboard:") || "";
+    data.tasks.push({id:"t"+Date.now(), sprint:data.currentSprint, text:text.trim(), owner:owner.trim(), tag:tag.trim(), priority:"medium", status:btn.dataset.status});
+    save(); renderBoard();
+  });
+});
+
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  if(!confirm("Reset all sprint boards, stand-ups, and retro back to the original data? This clears your local edits.")) return;
+  data = JSON.parse(JSON.stringify(defaultData));
+  sprintSelect.value = data.currentSprint;
+  save(); renderBoard(); renderStandups(); renderRetro();
+});
+
+// ---------- Task detail modal ----------
+function openModal(taskId){
+  const task = data.tasks.find(t=>t.id===taskId);
+  if(!task) return;
+  const root = document.getElementById("modalRoot");
+  const statuses = [["todo","To do"],["progress","In progress"],["testing","Testing"],["done","Done"]];
+  root.innerHTML = `
+    <div class="modal-overlay" id="modalOverlay">
+      <div class="modal">
+        <h3>${escapeHtml(task.text)}</h3>
+        <div class="modal-tag">${escapeHtml(task.tag||"")}</div>
+        <div class="row"><span>Owner</span><span>${escapeHtml(task.owner||"")}</span></div>
+        <div class="row"><span>Priority</span><span>${escapeHtml(task.priority||"medium")}</span></div>
+        <div class="status-buttons">
+          ${statuses.map(([key,label])=>`<button data-status="${key}" class="${task.status===key?'active':''}">${label}</button>`).join("")}
+        </div>
+        <div class="modal-actions">
+          <button class="delete-btn" id="modalDelete">Delete task</button>
+          <button class="close-btn" id="modalClose">Done</button>
+        </div>
+      </div>
+    </div>
+  `;
+  root.querySelectorAll(".status-buttons button").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      task.status = btn.dataset.status;
+      save(); renderBoard();
+      root.querySelectorAll(".status-buttons button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+  document.getElementById("modalDelete").addEventListener("click", ()=>{
+    data.tasks = data.tasks.filter(t=>t.id!==taskId);
+    save(); renderBoard(); closeModal();
+  });
+  document.getElementById("modalClose").addEventListener("click", closeModal);
+  document.getElementById("modalOverlay").addEventListener("click", (e)=>{
+    if(e.target.id === "modalOverlay") closeModal();
+  });
+}
+function closeModal(){ document.getElementById("modalRoot").innerHTML = ""; }
+
+// ---------- Dashboard ----------
+function renderDashboard(){
+  const all = data.tasks;
+  const total = all.length;
+  const done = all.filter(t=>t.status==="done").length;
+  const inProgress = all.filter(t=>t.status==="progress").length;
+  const testing = all.filter(t=>t.status==="testing").length;
+  const todo = all.filter(t=>t.status==="todo").length;
+  const overallPct = total ? Math.round((done/total)*100) : 0;
+
+  const metrics = document.getElementById("dashMetrics");
+  metrics.innerHTML = `
+    <div class="metric"><div class="num">${overallPct}%</div><div class="lbl">Overall project complete</div></div>
+    <div class="metric"><div class="num">${done}</div><div class="lbl">Tasks done</div></div>
+    <div class="metric"><div class="num">${inProgress}</div><div class="lbl">In progress</div></div>
+    <div class="metric"><div class="num">${testing}</div><div class="lbl">In testing</div></div>
+    <div class="metric"><div class="num">${todo}</div><div class="lbl">To do</div></div>
+  `;
+
+  const bars = document.getElementById("sprintBars");
+  bars.innerHTML = "<h3 style='margin-top:0;font-size:14px;'>Completion by sprint</h3>" + SPRINTS.map(s=>{
+    const items = all.filter(t=>t.sprint===s.id);
+    const d = items.filter(t=>t.status==="done").length;
+    const pct = items.length ? Math.round((d/items.length)*100) : 0;
+    return `
+      <div class="sprint-bar-row">
+        <div class="lbl"><span>${escapeHtml(s.label)}</span><span>${d} / ${items.length} tasks, ${pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ---------- Stand-up ----------
+function renderStandups(){
+  const grid = document.getElementById("standupGrid");
+  grid.innerHTML = "";
+  data.standups.forEach((s, i)=>{
+    const card = document.createElement("div");
+    card.className = "su-card";
+    card.innerHTML = `
+      <h3>${escapeHtml(s.name)}</h3>
+      <div class="role">${escapeHtml(s.role)}</div>
+      <div class="field"><label>Yesterday</label><textarea data-field="yesterday">${escapeHtml(s.yesterday)}</textarea></div>
+      <div class="field"><label>Today</label><textarea data-field="today">${escapeHtml(s.today)}</textarea></div>
+      <div class="field"><label>Blockers</label><textarea data-field="blockers">${escapeHtml(s.blockers)}</textarea></div>
+    `;
+    card.querySelectorAll("textarea").forEach(ta=>{
+      ta.addEventListener("input", ()=>{
+        data.standups[i][ta.dataset.field] = ta.value;
+        save();
+      });
+    });
+    grid.appendChild(card);
+  });
+}
+
+// ---------- Retro ----------
+function renderRetro(){
+  const body = document.getElementById("retroBody");
+  body.innerHTML = "";
+  data.retro.forEach((r,i)=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${escapeHtml(r.name)}</td>
+      <td><textarea data-field="well">${escapeHtml(r.well)}</textarea></td>
+      <td><textarea data-field="improve">${escapeHtml(r.improve)}</textarea></td>
+    `;
+    tr.querySelectorAll("textarea").forEach(ta=>{
+      ta.addEventListener("input", ()=>{
+        data.retro[i][ta.dataset.field] = ta.value;
+        save();
+      });
+    });
+    body.appendChild(tr);
+  });
+}
+
+function escapeHtml(str){
+  return String(str||"").replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+renderBoard();
+renderStandups();
+renderRetro();
+</script>
+</body>
+</html>
